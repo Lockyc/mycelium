@@ -3,9 +3,14 @@ package audit
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lockyc/mycelium/internal/graph"
 )
+
+// testNow is a day after the freshest source in TestAuditReportsStaleManifest,
+// so only a test that means to age a manifest past StaleManifestAfter does.
+var testNow = time.Date(2026, 10, 25, 8, 0, 0, 0, time.UTC)
 
 func TestAuditFindsAllKinds(t *testing.T) {
 	g := graph.Graph{
@@ -18,6 +23,7 @@ func TestAuditFindsAllKinds(t *testing.T) {
 	}
 	findings := Audit(g,
 		[]string{"github.com/acme/removed"}, // previously present, now missing
+		testNow,
 	)
 	kinds := map[string]int{}
 	for _, f := range findings {
@@ -35,7 +41,7 @@ func TestAuditReportsOutOfSchemaValues(t *testing.T) {
 		{ID: "github.com/x/bare", Name: "bare"},
 	}}
 	var got []string
-	for _, f := range Audit(g, nil) {
+	for _, f := range Audit(g, nil, testNow) {
 		if f.Kind == "invalid-value" {
 			got = append(got, f.Detail)
 		}
@@ -51,7 +57,7 @@ func TestAuditReportsDocRot(t *testing.T) {
 			SchemaVersion: 1, DocCount: 5, ContentIslands: []string{"docs/a.md"}, MetadataIslands: []string{"docs/b.md"}}},
 		{ID: "github.com/x/clean", Name: "clean", DocGraph: &graph.DocGraphDigest{SchemaVersion: 1, DocCount: 3}},
 	}}
-	found := Audit(g, nil)
+	found := Audit(g, nil, testNow)
 	var rot int
 	for _, f := range found {
 		if f.Kind == "doc-rot" {
@@ -72,7 +78,7 @@ func TestAuditReportsUnknownDocgraphVersion(t *testing.T) {
 		// no schemaVersion at all: a broken docgraph, not a clean repo
 		{ID: "github.com/x/unversioned", Name: "unversioned", DocGraph: &graph.DocGraphDigest{}},
 	}}
-	found := Audit(g, nil)
+	found := Audit(g, nil, testNow)
 	for _, id := range []string{"github.com/x/newer", "github.com/x/unversioned"} {
 		var ok bool
 		for _, f := range found {
@@ -93,13 +99,32 @@ func TestAuditReportsStaleManifest(t *testing.T) {
 		{Node: "retired", ScannedAt: "2026-10-01T08:00:00Z"}, // weeks behind: silent
 	}}
 	var stale []string
-	for _, f := range Audit(g, nil) {
+	for _, f := range Audit(g, nil, testNow) {
 		if f.Kind == "stale-manifest" {
 			stale = append(stale, f.Detail)
 		}
 	}
 	if len(stale) != 1 || !strings.Contains(stale[0], "retired") {
 		t.Fatalf("want one stale-manifest finding, for retired: %v", stale)
+	}
+}
+
+func TestAuditReportsALoneSilentNode(t *testing.T) {
+	g := graph.Graph{Sources: []graph.Source{{Node: "only", ScannedAt: "2026-10-01T08:00:00Z"}}}
+	var stale []string
+	for _, f := range Audit(g, nil, testNow) {
+		if f.Kind == "stale-manifest" {
+			stale = append(stale, f.Detail)
+		}
+	}
+	if len(stale) != 1 || !strings.Contains(stale[0], "only") {
+		t.Fatalf("want one stale-manifest finding for the lone node: %v", stale)
+	}
+	fresh := graph.Graph{Sources: []graph.Source{{Node: "only", ScannedAt: "2026-10-25T00:00:00Z"}}}
+	for _, f := range Audit(fresh, nil, testNow) {
+		if f.Kind == "stale-manifest" {
+			t.Fatalf("a lone node between scans is not stale: %v", f)
+		}
 	}
 }
 
@@ -114,7 +139,7 @@ func TestAuditReportsDuplicateNames(t *testing.T) {
 		Nodes: []graph.OverlayNode{{Name: "postgres"}},
 	}
 	var got []string
-	for _, f := range Audit(g, nil) {
+	for _, f := range Audit(g, nil, testNow) {
 		if f.Kind == "duplicate-name" {
 			got = append(got, f.Detail)
 		}
@@ -134,7 +159,7 @@ func TestAuditReportsInvalidEdgeType(t *testing.T) {
 		{From: "a", To: "c", Type: "depend-on"},
 	}}
 	var got []string
-	for _, f := range Audit(g, nil) {
+	for _, f := range Audit(g, nil, testNow) {
 		if f.Kind == "invalid-edge-type" {
 			got = append(got, f.Detail)
 		}
@@ -148,7 +173,7 @@ func TestAuditReportsInvalidSidecar(t *testing.T) {
 	g := graph.Graph{InvalidSidecars: []graph.InvalidSidecar{
 		{ID: "github.com/acme/broken", Name: "broken", Error: `mycelium.toml "broken": missing required field 'summary'`},
 	}}
-	found := Audit(g, nil)
+	found := Audit(g, nil, testNow)
 	if len(found) != 1 || found[0].Kind != "invalid-sidecar" ||
 		!strings.Contains(found[0].Detail, "github.com/acme/broken") || !strings.Contains(found[0].Detail, "summary") {
 		t.Fatalf("want one invalid-sidecar finding naming the repo and cause, got %+v", found)

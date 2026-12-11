@@ -169,7 +169,7 @@ func runAudit(args []string) error {
 			}
 		}
 	}
-	findings := audit.Audit(g, prev)
+	findings := audit.Audit(g, prev, time.Now())
 	if effURL == "" {
 		var ids []string
 		for _, c := range g.Components {

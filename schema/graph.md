@@ -253,7 +253,7 @@ working-tree state — on every repo, bare or not. Requires **docgraph v3.1.0+**
 scan.
 
 Consistency checks (orphans, invalid sidecars, out-of-set `status` values, dangling edges, unknown edge types, duplicate names, staleness, doc-rot, docgraph-version, stale-manifest)
-are a separate step, `myco audit`, run against the rendered `graph.json`. Orphans — repos a node
+are a separate step, `myco audit`, run against the rendered `graph.json`. Staleness is checked only on an audit of a local `--dir`, against the `previous.json` kept beside its `graph.json`; a hub-read audit has no baseline. Stale-manifest reports a node whose manifest trails the freshest by more than `StaleManifestAfter`, and the freshest itself once it trails the audit's own clock by as much. Orphans — repos a node
 scanned that carry no committed `mycelium.toml` — ride in each manifest and are
 merged into the graph, so the audit reports them fleet-wide (minus any id in the
 overlay `ignore` list) rather than only at scan time. An invalid sidecar rides the

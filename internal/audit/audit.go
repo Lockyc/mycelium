@@ -14,15 +14,23 @@ type Finding struct {
 	Detail string
 }
 
-// StaleManifestAfter is how far a manifest may trail the freshest one before the
-// audit calls its node silent: nodes scan on an 8h timer, so this is about nine
-// missed scans — a retired or broken node, not one between runs.
+// StaleManifestAfter is how far a manifest may trail the freshest one, or the
+// freshest may trail now, before the audit calls its node silent: long enough
+// that a node between scheduled scans stays quiet, short enough that a retired
+// or broken node surfaces within a few days.
 const StaleManifestAfter = 72 * time.Hour
 
-func Audit(g graph.Graph, previousIDs []string) []Finding {
+// Audit reports the graph's consistency findings. now is when the audit runs:
+// the freshest manifest is checked against it, so a fleet whose only node, or
+// every node, has stopped scanning is still reported.
+func Audit(g graph.Graph, previousIDs []string, now time.Time) []Finding {
 	var out []Finding
-	if len(g.Sources) > 1 {
+	if len(g.Sources) > 0 {
 		newest, err := time.Parse(time.RFC3339, g.Sources[0].ScannedAt)
+		if err == nil && now.Sub(newest) > StaleManifestAfter {
+			out = append(out, Finding{Kind: "stale-manifest",
+				Detail: fmt.Sprintf("node %s last scanned %s, %s ago, and no node is fresher: fix its scan or its push", g.Sources[0].Node, g.Sources[0].ScannedAt, now.Sub(newest).Round(time.Hour))})
+		}
 		for _, s := range g.Sources[1:] {
 			at, perr := time.Parse(time.RFC3339, s.ScannedAt)
 			if err == nil && perr == nil && newest.Sub(at) > StaleManifestAfter {

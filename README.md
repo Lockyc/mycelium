@@ -72,10 +72,7 @@ myco query capabilities --dir ./graph
 - **`build`** merges the manifests with the **overlay** — a private `overlay.toml` holding what
   no single repo can say about itself: relationships between repos, shared services, and the
   repos deliberately left without a sidecar — into `MAP.md` and `graph.json`.
-- **`audit`** reports graph rot: repos with no sidecar, sidecars that don't parse or use an
-  unknown `status`, overlay edges pointing at nothing, duplicate names, components that
-  vanished since the last run, docs nothing links to, and a node that has stopped scanning
-  (each finding: [`schema/graph.md`](schema/graph.md)).
+- **`audit`** reports graph rot: repos with no sidecar, sidecars that don't parse or use an unknown `status`, overlay edges pointing at nothing, duplicate names, docs nothing links to, and a node that has stopped scanning. An audit of a local `--dir` also reports components that vanished since its last run (each finding: [`schema/graph.md`](schema/graph.md)).
 - **`query`** answers named questions — `capabilities`, `capability <name>`, `component <name>`,
   `components --status=… --tag=… --ecosystem=… --mac-app`, `used-by <name>`, `uses <name>`,
   `search <text>`; bare `myco query` lists them. Text by default, `--json` to pipe.
