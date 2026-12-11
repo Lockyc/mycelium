@@ -18,10 +18,7 @@ The sidecar documents a single repository or service (one file per repo). It is 
 - **`paid`** (optional, bool, default `false`): The project is sold. No tree reveals that, so the sidecar declares it.
 - **`tags`** (optional, array of strings): Labels for what the component is *about* — domain, topic, lifecycle, target platform (e.g., `["orders", "billing"]`, `["prelaunch", "macos"]`). Used to group related components.
 
-**A technology name is never a tag.** What a component is built with, and whether it is
-a Mac app, are derived from its tree as `facts` (below), so the sidecar never declares
-them: a `kind` or `stack` key is not part of the schema, and `myco validate` reports it
-as an `unknown key`.
+**A technology name is never a tag.** What a component is built with, and whether it is a Mac app, are derived from its tree as `facts` (below), so the sidecar never declares them: a `kind` or `stack` key is not part of the schema, and `myco validate` reports it as an `unknown key`.
 
 ### Repeatable Blocks
 
@@ -102,9 +99,7 @@ type = "consumes"
 
 ## Merging and Output
 
-Sidecars are gathered by **nodes** (`myco scan`), which walk their repo roots,
-read each committed `mycelium.toml`, and emit a manifest. The **hub** (`myco build`
-or `myco serve`) then:
+Sidecars are gathered by **nodes** (`myco scan`), which walk their repo roots, read each committed `mycelium.toml`, and emit a manifest. The **hub** (`myco build` or `myco serve`) then:
 
 1. Loads all node manifests from the manifests dir.
 2. Merges the manifests' components and the overlay into a unified graph.
@@ -123,13 +118,7 @@ Rule of thumb: **read `MAP.md` to orient, query `graph.json` to extract** — th
 
 ### `graph.json` shape (know this before writing a `jq` query)
 
-Top-level keys: `components`, `capabilities`, `edges`, `dangling_edges`, `orphans`, plus `nodes`
-(present when the overlay defines any) and `invalid_sidecars` (present when a scanned repo's
-committed `mycelium.toml` failed to read or parse: `id`, `name`, `error`), and `sources` (each
-merged manifest's `node` and `scanned_at`, freshest first — where two report one repo, the
-freshest's entry is kept). A component
-is **flat** — its `mycelium.toml` fields sit at the top level alongside the derived
-`id`/`commit`/`docGraph`/`facts`/`pins`, with no wrapper. So a component serialises as:
+Top-level keys: `components`, `capabilities`, `edges`, `dangling_edges`, `orphans`, plus `nodes` (present when the overlay defines any) and `invalid_sidecars` (present when a scanned repo's committed `mycelium.toml` failed to read or parse: `id`, `name`, `error`), and `sources` (each merged manifest's `node` and `scanned_at`, freshest first — where two report one repo, the freshest's entry is kept). A component is **flat** — its `mycelium.toml` fields sit at the top level alongside the derived `id`/`commit`/`docGraph`/`facts`/`pins`, with no wrapper. So a component serialises as:
 
 ```jsonc
 .components[] = {
@@ -147,116 +136,42 @@ is **flat** — its `mycelium.toml` fields sit at the top level alongside the de
 }
 ```
 
-Every field is one segment off the component: `.components[].summary`, `.components[].facts.ecosystems[]`,
-`.components[].provides[]`, `.components[].docGraph.contentIslands[]`. `.capabilities` is a separate
-`name → [provider names]` index (built from every component's *and* overlay node's provides),
-so it answers "who provides X" without walking components. Overlay nodes render under `.nodes`
-with the same flat shape (name/summary/provides), minus the fields a non-repo has no notion of.
-(The Go model nests the declared fields in a `Sidecar` struct for internal clarity, but the
-JSON is flattened at the boundary — a consumer never sees a `sidecar` key.)
-Tip: while exploring, drop the `?` — `.components[].provides[]` (wrong path) errors loudly
-with *Cannot iterate over null*, whereas `[]?` returns silence whether the path is empty or
-wrong; add `?` back once the path is confirmed.
+Every field is one segment off the component: `.components[].summary`, `.components[].facts.ecosystems[]`, `.components[].provides[]`, `.components[].docGraph.contentIslands[]`. `.capabilities` is a separate `name → [provider names]` index (built from every component's *and* overlay node's provides), so it answers "who provides X" without walking components. Overlay nodes render under `.nodes` with the same flat shape (name/summary/provides), minus the fields a non-repo has no notion of. (The Go model nests the declared fields in a `Sidecar` struct for internal clarity, but the JSON is flattened at the boundary — a consumer never sees a `sidecar` key.) Tip: while exploring, drop the `?` — `.components[].provides[]` (wrong path) errors loudly with *Cannot iterate over null*, whereas `[]?` returns silence whether the path is empty or wrong; add `?` back once the path is confirmed.
 
 ## Querying
 
-**`myco query` is the first-class way to explore and discover the graph** — the one to
-reach for. It answers named questions *without your needing to know `graph.json`'s
-structure*, and an unknown name is an explicit error, never the silent empty result a
-wrong `jq` path gives. One implementation (`internal/query`) sits behind two surfaces:
+**`myco query` is the first-class way to explore and discover the graph** — the one to reach for. It answers named questions *without your needing to know `graph.json`'s structure*, and an unknown name is an explicit error, never the silent empty result a wrong `jq` path gives. One implementation (`internal/query`) sits behind two surfaces:
 
-- **CLI — `myco query` (reach for this):** `myco query` alone lists the queries;
-  `myco query <name> [args]` runs one — `capabilities`, `capability <name>`,
-  `component <name>` (any entry — a component, or an overlay node in its `.nodes[]` shape,
-  which has no `id`/`commit`/`status`/`facts`), `components --status=… --tag=… --ecosystem=… --mac-app`
-  (AND-combined; `--mac-app=false` keeps only the non-Mac-apps), `used-by <name>`, `uses <name>`,
-  `search <text>`. Text by default, `--json` to pipe. It reads a local `graph.json`
-  (`--dir`, default `.`) or a hub (`--url <hub>`, default `$MYCELIUM_HUB` — set that
-  once and no flag is needed). Flags go before or after the positional:
-  `myco query used-by --url <hub> config-core`.
-- **HTTP `/q/*` — a bonus, when the binary isn't around:** the same queries by `curl`.
-  `GET <hub>/q` lists them; e.g. `GET <hub>/q/capability/monitoring`,
-  `GET <hub>/q/components?ecosystem=rust&mac-app=true`, `GET <hub>/q/used-by/config-core`.
+- **CLI — `myco query` (reach for this):** `myco query` alone lists the queries; `myco query <name> [args]` runs one — `capabilities`, `capability <name>`, `component <name>` (any entry — a component, or an overlay node in its `.nodes[]` shape, which has no `id`/`commit`/`status`/`facts`), `components --status=… --tag=… --ecosystem=… --mac-app` (AND-combined; `--mac-app=false` keeps only the non-Mac-apps), `used-by <name>`, `uses <name>`, `search <text>`. Text by default, `--json` to pipe. It reads a local `graph.json` (`--dir`, default `.`) or a hub (`--url <hub>`, default `$MYCELIUM_HUB` — set that once and no flag is needed). Flags go before or after the positional: `myco query used-by --url <hub> config-core`.
+- **HTTP `/q/*` — a bonus, when the binary isn't around:** the same queries by `curl`. `GET <hub>/q` lists them; e.g. `GET <hub>/q/capability/monitoring`, `GET <hub>/q/components?ecosystem=rust&mac-app=true`, `GET <hub>/q/used-by/config-core`.
 
-Hand-written `jq` over the raw `graph.json` is for **specific/programmatic** cases only —
-something no named query expresses, where you accept learning the schema (below) *and*
-the silent-empty-on-wrong-path footgun `myco query` removes. It is not the discovery path.
+Hand-written `jq` over the raw `graph.json` is for **specific/programmatic** cases only — something no named query expresses, where you accept learning the schema (below) *and* the silent-empty-on-wrong-path footgun `myco query` removes. It is not the discovery path.
 
 ### Derived facts (`facts`, `pins`)
 
-The node derives these from each repo's committed tree at the scanned ref — the git object
-store only, so a bare repo behaves like any other, and dependency and sample trees
-(`inVendored`) are skipped. Nothing in `mycelium.toml` sets them (`DetectFacts`, `DetectPins`).
+The node derives these from each repo's committed tree at the scanned ref — the git object store only, so a bare repo behaves like any other, and dependency and sample trees (`inVendored`) are skipped. Nothing in `mycelium.toml` sets them (`DetectFacts`, `DetectPins`).
 
-- **`facts.macApp`** — the repo builds a macOS application: a `tauri.conf.json`; an XcodeGen
-  `project.yml` or an Xcode `project.pbxproj` declaring a macOS application target; an
-  `Info.plist` (outside a Tests dir) declaring a macOS application bundle (`CFBundlePackageType`
-  APPL with `LSMinimumSystemVersion`); or a root `justfile` that installs into `/Applications`. `MAP.md` shows it as `mac app`.
-- **`facts.updater`** — the app's update channel, when it has one: `tauri` (a
-  `tauri.conf.json` configuring the updater), `sparkle` (a Sparkle `SUPublicEDKey` in an
-  `Info.plist` or `project.yml`), or `electron` (an `electron-builder` config with a
-  `publish` target), checked in that order.
-- **`facts.ecosystems`** — what the repo is built with, sorted: `go` (`go.mod`), `rust`
-  (`Cargo.toml`), `node` (`package.json`), `swift` (`Package.swift`, `project.yml` or an
-  `.xcodeproj`), from manifests anywhere in the tree. `MAP.md` shows it as `Built with:`.
-- **`facts.versionSource`** — the repo carries a version in one place a release can bump:
-  a root `VERSION` file, a root `Cargo.toml` or `package.json` with a literal version, or a
-  `tauri.conf.json` version (or the `Cargo.toml` beside it, including one that inherits the
-  root workspace version).
-- **`facts.visibility`** — `public` or `private`, only with `myco scan --visibility` (below);
-  absent when unknown.
-- **`pins`** — the canonical ids of the repos this one pins as git dependencies: every
-  `git =` URL in any `Cargo.toml`'s dependency tables (including dev, build, workspace and
-  target-specific ones). At merge, each pin that names another component's id becomes a
-  **`depends-on` edge** from this component to it, alongside the overlay's edges (an identical
-  overlay edge is not duplicated), so it counts toward `Used by`. A pin to a repo outside the
-  graph adds nothing.
+- **`facts.macApp`** — the repo builds a macOS application: a `tauri.conf.json`; an XcodeGen `project.yml` or an Xcode `project.pbxproj` declaring a macOS application target; an `Info.plist` (outside a Tests dir) declaring a macOS application bundle (`CFBundlePackageType` APPL with `LSMinimumSystemVersion`); or a root `justfile` that installs into `/Applications`. `MAP.md` shows it as `mac app`.
+- **`facts.updater`** — the app's update channel, when it has one: `tauri` (a `tauri.conf.json` configuring the updater), `sparkle` (a Sparkle `SUPublicEDKey` in an `Info.plist` or `project.yml`), or `electron` (an `electron-builder` config with a `publish` target), checked in that order.
+- **`facts.ecosystems`** — what the repo is built with, sorted: `go` (`go.mod`), `rust` (`Cargo.toml`), `node` (`package.json`), `swift` (`Package.swift`, `project.yml` or an `.xcodeproj`), from manifests anywhere in the tree. `MAP.md` shows it as `Built with:`.
+- **`facts.versionSource`** — the repo carries a version in one place a release can bump: a root `VERSION` file, a root `Cargo.toml` or `package.json` with a literal version, or a `tauri.conf.json` version (or the `Cargo.toml` beside it, including one that inherits the root workspace version).
+- **`facts.visibility`** — `public` or `private`, only with `myco scan --visibility` (below); absent when unknown.
+- **`pins`** — the canonical ids of the repos this one pins as git dependencies: every `git =` URL in any `Cargo.toml`'s dependency tables (including dev, build, workspace and target-specific ones). At merge, each pin that names another component's id becomes a **`depends-on` edge** from this component to it, alongside the overlay's edges (an identical overlay edge is not duplicated), so it counts toward `Used by`. A pin to a repo outside the graph adds nothing.
 
-**`myco scan --visibility`** asks each component's forge whether the repo is
-public: GitHub's API for `github.com`, the Forgejo/Gitea `/api/v1` API for any other host. A
-`200` reads the repo's `private` field. A `404` reads as private, because forges hide
-private repos from anonymous callers — so a deleted or renamed repo also reads as private.
-Any doubtful answer (network failure, timeout, a redirect, a `5xx`, an unreadable body)
-leaves visibility unknown. Requests are anonymous, except that when the `GITHUB_TOKEN`
-environment variable is set it is sent as a bearer token to `api.github.com` and to no other
-host; a `404` still reads as private, since the token may lack access to the repo. Anonymous
-GitHub's rate limit (60 requests an hour) answers with a `403` or `429`, so without a token
-every GitHub repo past it reads unknown. Without the flag the scan makes no network calls.
+**`myco scan --visibility`** asks each component's forge whether the repo is public: GitHub's API for `github.com`, the Forgejo/Gitea `/api/v1` API for any other host. A `200` reads the repo's `private` field. A `404` reads as private, because forges hide private repos from anonymous callers — so a deleted or renamed repo also reads as private. Any doubtful answer (network failure, timeout, a redirect, a `5xx`, an unreadable body) leaves visibility unknown. Requests are anonymous, except that when the `GITHUB_TOKEN` environment variable is set it is sent as a bearer token to `api.github.com` and to no other host; a `404` still reads as private, since the token may lack access to the repo. Anonymous GitHub's rate limit (60 requests an hour) answers with a `403` or `429`, so without a token every GitHub repo past it reads unknown. Without the flag the scan makes no network calls.
 
 ### Per-repo doc-graph (`docGraph`)
 
-Each component in `graph.json` may carry a **`docGraph`** digest — the node's
-capture of that repo's [docgraph](https://github.com/lockyc/docgraph) doc-graph,
-taken during scan (the node is the only role with local git access). It is derived,
-not declared: nothing in `mycelium.toml` sets it.
+Each component in `graph.json` may carry a **`docGraph`** digest — the node's capture of that repo's [docgraph](https://github.com/lockyc/docgraph) doc-graph, taken during scan (the node is the only role with local git access). It is derived, not declared: nothing in `mycelium.toml` sets it.
 
-- **Digest fields** (all camelCase): `schemaVersion`, `docCount`,
-  `contentEdgeCount`, `metadataEdgeCount`, `contentIslands` (unfindable docs — the
-  rot signal), `metadataIslands` (docs with no declared placement), `entryDocs`
-  (which of `CLAUDE.md`/`README.md`/`docs/index.md` are present).
-- **schemaVersion is pinned to 1.** A payload with any other version is
-  recorded-but-not-interpreted: the digest carries only the observed
-  `schemaVersion`, and `myco audit` reports a `docgraph-version` finding.
-- **Omitted when there's nothing to say:** a repo with no markdown, or a node
-  without docgraph on PATH, carries no `docGraph`. Bare repos are captured like
-  any other (see Ref consistency below).
-- **`MAP.md`** surfaces this only as a rot flag — a component with ≥1 island gets a
-  one-line `docs: N islands ⚠` marker; a clean doc-graph adds nothing.
-- **Traversal is not served:** the digest answers "healthy / how big"; to walk a
-  repo's doc-graph, run `docgraph graph` in it.
+- **Digest fields** (all camelCase): `schemaVersion`, `docCount`, `contentEdgeCount`, `metadataEdgeCount`, `contentIslands` (unfindable docs — the rot signal), `metadataIslands` (docs with no declared placement), `entryDocs` (which of `CLAUDE.md`/`README.md`/`docs/index.md` are present).
+- **schemaVersion is pinned to 1.** A payload with any other version is recorded-but-not-interpreted: the digest carries only the observed `schemaVersion`, and `myco audit` reports a `docgraph-version` finding.
+- **Omitted when there's nothing to say:** a repo with no markdown, or a node without docgraph on PATH, carries no `docGraph`. Bare repos are captured like any other (see Ref consistency below).
+- **`MAP.md`** surfaces this only as a rot flag — a component with ≥1 island gets a one-line `docs: N islands ⚠` marker; a clean doc-graph adds nothing.
+- **Traversal is not served:** the digest answers "healthy / how big"; to walk a repo's doc-graph, run `docgraph graph` in it.
 
-**Ref consistency:** the node reads the doc-graph with `docgraph graph --ref
-<ref>`, at the **same committed ref** it scanned the sidecar from. So a
-component's `docGraph` reflects exactly the scanned ref — not the node's
-working-tree state — on every repo, bare or not. Requires **docgraph v3.1.0+** on the node (the first version with
-`--ref`); an older or absent binary omits the digest rather than failing the
-scan.
+**Ref consistency:** the node reads the doc-graph with `docgraph graph --ref <ref>`, at the **same committed ref** it scanned the sidecar from. So a component's `docGraph` reflects exactly the scanned ref — not the node's working-tree state — on every repo, bare or not. Requires **docgraph v3.1.0+** on the node (the first version with `--ref`); an older or absent binary omits the digest rather than failing the scan.
 
-Consistency checks (orphans, invalid sidecars, out-of-set `status` values, dangling edges, unknown edge types, duplicate names, staleness, doc-rot, docgraph-version, stale-manifest)
-are a separate step, `myco audit`, run against the rendered `graph.json`. Staleness is checked only on an audit of a local `--dir`, against the `previous.json` kept beside its `graph.json`; a hub-read audit has no baseline. Stale-manifest reports a node whose manifest trails the freshest by more than `StaleManifestAfter`, and the freshest itself once it trails the audit's own clock by as much. Orphans, the repos a node
-scanned that carry no committed `mycelium.toml`, ride in each manifest and are
-merged into the graph, so the audit reports them fleet-wide (minus any id in the
-overlay `ignore` list) rather than only at scan time. An invalid sidecar rides the
-same way and is reported as `invalid-sidecar`; the node's scan carries on past it.
+Consistency checks (orphans, invalid sidecars, out-of-set `status` values, dangling edges, unknown edge types, duplicate names, staleness, doc-rot, docgraph-version, stale-manifest) are a separate step, `myco audit`, run against the rendered `graph.json`. Staleness is checked only on an audit of a local `--dir`, against the `previous.json` kept beside its `graph.json`; a hub-read audit has no baseline. Stale-manifest reports a node whose manifest trails the freshest by more than `StaleManifestAfter`, and the freshest itself once it trails the audit's own clock by as much. Orphans, the repos a node scanned that carry no committed `mycelium.toml`, ride in each manifest and are merged into the graph, so the audit reports them fleet-wide (minus any id in the overlay `ignore` list) rather than only at scan time. An invalid sidecar rides the same way and is reported as `invalid-sidecar`; the node's scan carries on past it.
 
 The overlay refers to a sidecar's component by name in `[[edge]]` blocks: the sidecar documents the public face, the overlay adds internal edges and infrastructure relationships. Private capabilities a public sidecar must not carry go on a separately named overlay `[[node]]`, since entry names must be unique (see `name` above).
