@@ -202,9 +202,8 @@ var installVerb = regexp.MustCompile(`(^|[^A-Za-z0-9_.-])(cp|ditto|mv|rsync|inst
 
 // justfileInstallsApp reports whether a justfile puts an app into
 // /Applications: a non-comment line that runs a copy/install verb and names
-// /Applications, directly or through a variable assigned a /Applications path,
-// or one that runs the shared install-app.sh installer. Merely naming
-// /Applications (to locate another app) is not an install.
+// /Applications, directly or through a variable assigned a /Applications path.
+// Merely naming /Applications (to locate another app) is not an install.
 func justfileInstallsApp(src string) bool {
 	var lines, appVars []string
 	for _, line := range strings.Split(src, "\n") {
@@ -218,9 +217,6 @@ func justfileInstallsApp(src string) bool {
 		}
 	}
 	for _, line := range lines {
-		if strings.Contains(line, "install-app.sh") {
-			return true
-		}
 		if !installVerb.MatchString(line) {
 			continue
 		}

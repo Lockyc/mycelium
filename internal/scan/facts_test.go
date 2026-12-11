@@ -150,7 +150,6 @@ func TestFactsJustfileMacApp(t *testing.T) {
 		{"indented comment", "install:\n    # ditto a /Applications/\n\tmake\n", false},
 		{"ditto", "install:\n\tditto build/X.app /Applications/X.app\n", true},
 		{"cp", "install:\n\tcp -R build/X.app \"/Applications/{{app}}.app\"\n", true},
-		{"installer script", "install:\n\tscripts/install-app.sh\n", true},
 		{"variable install", "installed := \"/Applications/M.app\"\ninstall:\n\tcp -R build/M.app \"{{installed}}\"\n", true},
 		{"variable only referenced", "installed := \"/Applications/M.app\"\nrun:\n\topen \"{{installed}}\"\n", false},
 		{"variable not under Applications", "dest := \"/opt/M.app\"\ninstall:\n\tcp -R build/M.app \"{{dest}}\"\n", false},
