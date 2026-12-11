@@ -211,11 +211,7 @@ func loadGraph(dir, url string) (graph.Graph, error) {
 	if err != nil {
 		return graph.Graph{}, err
 	}
-	var g graph.Graph
-	if err := json.Unmarshal(data, &g); err != nil {
-		return graph.Graph{}, fmt.Errorf("parse %s: %w", graph.GraphJSONName, err)
-	}
-	return g, nil
+	return graph.ReadGraph(data)
 }
 
 // queryClient bounds a hub fetch so an agent's query fails rather than hangs

@@ -2,6 +2,7 @@ package serve
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -25,6 +26,7 @@ func Handler(dir string) http.Handler {
 	mux.HandleFunc("/q/", func(w http.ResponseWriter, r *http.Request) {
 		g, err := loadGraph(dir)
 		if err != nil {
+			fmt.Fprintf(os.Stderr, "q: graph unavailable: %v\n", err)
 			writeErr(w, http.StatusInternalServerError, "graph unavailable")
 			return
 		}
@@ -97,11 +99,7 @@ func loadGraph(dir string) (graph.Graph, error) {
 	if err != nil {
 		return graph.Graph{}, err
 	}
-	var g graph.Graph
-	if err := json.Unmarshal(data, &g); err != nil {
-		return graph.Graph{}, err
-	}
-	return g, nil
+	return graph.ReadGraph(data)
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

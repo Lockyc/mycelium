@@ -11,6 +11,16 @@ func RenderJSON(g Graph) ([]byte, error) {
 	return json.MarshalIndent(g, "", "  ")
 }
 
+// ReadGraph parses what RenderJSON wrote: the one reader the CLI and the hub's
+// /q share, so a read-side rule lands once.
+func ReadGraph(data []byte) (Graph, error) {
+	var g Graph
+	if err := json.Unmarshal(data, &g); err != nil {
+		return Graph{}, fmt.Errorf("parse %s: %w", GraphJSONName, err)
+	}
+	return g, nil
+}
+
 // entry is the render-level union of the two things that appear in the map: a
 // scanned repo (Component) and a non-repo overlay node. They render identically
 // bar the fields a node has no notion of (facts, status, tags), which are already
