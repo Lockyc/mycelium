@@ -140,6 +140,37 @@ func TestIngestRejectsOversizedBody(t *testing.T) {
 	}
 }
 
+// Every push leaves one line in the hub's log: refusals with their reason, a
+// failure with its real error, a success with its node, and never the token.
+func TestIngestLogsEveryOutcome(t *testing.T) {
+	var log bytes.Buffer
+	IngestLog = &log
+	defer func() { IngestLog = os.Stderr }()
+	dir := t.TempDir()
+	srv := httptest.NewServer(IngestHandler(dir, "s3cret", func() error { return errors.New("build exploded") }))
+	defer srv.Close()
+	Push(srv.URL, "wrong", graph.Manifest{Node: "node-a"})
+	Push(srv.URL, "s3cret", graph.Manifest{Node: "node-a"})
+	got := log.String()
+	for _, want := range []string{"status=401 unauthorized", `node="node-a" status=500 rebuild failed: build exploded`} {
+		if !bytes.Contains([]byte(got), []byte(want)) {
+			t.Errorf("log lacks %q:\n%s", want, got)
+		}
+	}
+	if bytes.Contains([]byte(got), []byte("s3cret")) {
+		t.Errorf("the token reached the log:\n%s", got)
+	}
+	log.Reset()
+	ok := httptest.NewServer(IngestHandler(t.TempDir(), "", nil))
+	defer ok.Close()
+	if err := Push(ok.URL, "", graph.Manifest{Node: "node-b", Components: []graph.Component{{ID: "x"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(log.Bytes(), []byte(`node="node-b" status=200 components=1`)) {
+		t.Errorf("success not logged:\n%s", log.String())
+	}
+}
+
 func TestIngestSurfacesRebuildError(t *testing.T) {
 	dir := t.TempDir()
 	rebuildErr := errors.New("build exploded")

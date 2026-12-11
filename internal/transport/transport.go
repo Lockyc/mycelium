@@ -56,55 +56,72 @@ func Push(hubURL, token string, m graph.Manifest) error {
 	return nil
 }
 
+// IngestLog is where the hub writes one line per push it receives, so the hub's
+// own log shows whether a node's pushes arrive, are refused or fail to store.
+var IngestLog io.Writer = os.Stderr
+
 func IngestHandler(manifestsDir, token string, onIngest func() error) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		node := "-"
+		// fail answers the push and logs it; err, when set, is logged and never sent.
+		// The token is never logged.
+		fail := func(status int, msg string, err error) {
+			line := fmt.Sprintf("ingest: node=%s status=%d %s", node, status, msg)
+			if err != nil {
+				line += ": " + err.Error()
+			}
+			fmt.Fprintln(IngestLog, line)
+			http.Error(w, msg, status)
+		}
 		if r.Method != http.MethodPost {
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			fail(http.StatusMethodNotAllowed, "method not allowed", nil)
 			return
 		}
 		if token != "" {
 			// constant-time compare so a matching request can't be found by timing.
 			if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+token)) != 1 {
-				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				fail(http.StatusUnauthorized, "unauthorized", nil)
 				return
 			}
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, maxManifestBytes)
 		var m graph.Manifest
 		if err := json.NewDecoder(r.Body).Decode(&m); err != nil {
-			http.Error(w, "bad manifest json", http.StatusBadRequest)
+			fail(http.StatusBadRequest, "bad manifest json", err)
 			return
 		}
 		if strings.TrimSpace(m.Node) == "" {
-			http.Error(w, "manifest missing node id", http.StatusBadRequest)
+			fail(http.StatusBadRequest, "manifest missing node id", nil)
 			return
 		}
+		node = fmt.Sprintf("%q", m.Node)
 		if strings.ContainsAny(m.Node, `/\`) || m.Node == "." || m.Node == ".." {
-			http.Error(w, "invalid node id", http.StatusBadRequest)
+			fail(http.StatusBadRequest, "invalid node id", nil)
 			return
 		}
 		data, err := json.MarshalIndent(m, "", "  ")
 		if err != nil {
-			http.Error(w, "encode", http.StatusInternalServerError)
+			fail(http.StatusInternalServerError, "encode", err)
 			return
 		}
 		if err := os.MkdirAll(manifestsDir, 0o755); err != nil {
-			http.Error(w, "store", http.StatusInternalServerError)
+			fail(http.StatusInternalServerError, "store", err)
 			return
 		}
 		// node-keyed: a re-push from the same node replaces its contribution.
 		// Write to a temp file and rename so a concurrent rebuild can never read a
 		// half-written manifest (loadManifests reads every *.json on each rebuild).
 		if err := atomicfile.WriteFile(filepath.Join(manifestsDir, m.Node+".json"), data, 0o644); err != nil {
-			http.Error(w, "store", http.StatusInternalServerError)
+			fail(http.StatusInternalServerError, "store", err)
 			return
 		}
 		if onIngest != nil {
 			if err := onIngest(); err != nil {
-				http.Error(w, "rebuild failed", http.StatusInternalServerError)
+				fail(http.StatusInternalServerError, "rebuild failed", err)
 				return
 			}
 		}
+		fmt.Fprintf(IngestLog, "ingest: node=%s status=200 components=%d\n", node, len(m.Components))
 		w.WriteHeader(http.StatusOK)
 	})
 }
