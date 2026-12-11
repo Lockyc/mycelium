@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -96,6 +97,31 @@ func TestScanDocGraphErrorIsNonFatal(t *testing.T) {
 	}
 	if len(m.Components) != 1 || m.Components[0].DocGraph != nil {
 		t.Fatalf("failed docgraph → component with no digest; got %+v", m.Components)
+	}
+}
+
+// A docgraph run that fails, or output that won't parse, warns naming the repo:
+// a missing digest otherwise reads as a repo with no doc rot.
+func TestScanDocGraphFailureWarns(t *testing.T) {
+	var warned strings.Builder
+	stderr = &warned
+	defer func() { stderr = os.Stderr }()
+	root := t.TempDir()
+	widget := filepath.Join(root, "owner", "widget")
+	mkWorking(t, widget)
+	run(t, widget, "remote", "add", "origin", "git@github.com:owner/widget.git")
+	commitSidecar(t, widget, "name=\"widget\"\nsummary=\"a widget\"\n")
+	failed := func(repoPath, ref string) ([]byte, error) { return nil, errors.New("exit status 2") }
+	if _, err := Scan([]string{root}, Options{Node: "n", DocGraph: failed}); err != nil {
+		t.Fatal(err)
+	}
+	garbled := func(repoPath, ref string) ([]byte, error) { return []byte("not json"), nil }
+	if _, err := Scan([]string{root}, Options{Node: "n", DocGraph: garbled}); err != nil {
+		t.Fatal(err)
+	}
+	got := warned.String()
+	if !strings.Contains(got, "widget: no doc-graph: exit status 2") || !strings.Contains(got, "widget: unreadable docgraph output") {
+		t.Fatalf("want both warnings naming the repo, got:\n%s", got)
 	}
 }
 

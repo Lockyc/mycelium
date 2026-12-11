@@ -4,9 +4,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/lockyc/mycelium/internal/graph"
 )
 
 func forgeServer(t *testing.T, h http.HandlerFunc) (*http.Client, func(string) string) {
@@ -60,6 +64,21 @@ func TestVisibilityConnectionRefused(t *testing.T) {
 	cl := &http.Client{Timeout: 3 * time.Second}
 	if got := Visibility(cl, func(string) string { return url }, "forge.example/o/r"); got != "" {
 		t.Fatalf("got %q, want empty", got)
+	}
+}
+
+// fillVisibility warns once with how many repos stayed unknown, and why.
+func TestFillVisibilityWarnsOnUnknown(t *testing.T) {
+	var warned strings.Builder
+	stderr = &warned
+	defer func() { stderr = os.Stderr }()
+	_, base := forgeServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	})
+	comps := []graph.Component{{ID: "forge.example/o/a"}, {ID: "forge.example/o/b"}}
+	fillVisibility(comps, base)
+	if got := warned.String(); !strings.Contains(got, "visibility unknown for 2 repos (HTTP 403: 2)") {
+		t.Fatalf("want one summary warning, got %q", got)
 	}
 }
 

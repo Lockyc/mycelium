@@ -1,6 +1,8 @@
 package scan
 
 import (
+	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/lockyc/mycelium/internal/graph"
@@ -86,12 +88,17 @@ func Scan(roots []string, opts Options) (graph.Manifest, error) {
 		}
 		// Best-effort doc-graph: docgraph reads the committed ref from the object
 		// store (docgraph v3.1.0+), so this runs on bare repos too and reflects the
-		// exact scanned ref. Any failure is non-fatal — the component simply carries
-		// no doc-graph.
+		// exact scanned ref. A failure is non-fatal: the component carries no
+		// doc-graph, and the warning says why, since a missing digest otherwise
+		// reads as a repo with no doc rot.
 		if raw, err := run(r.Dir, ref); err == nil {
-			if digest, derr := buildDigest(raw); derr == nil && digest != nil {
+			if digest, derr := buildDigest(raw); derr != nil {
+				fmt.Fprintf(stderr, "warning: %s: unreadable docgraph output, no doc-graph: %v\n", r.Dir, derr)
+			} else if digest != nil {
 				comp.DocGraph = digest
 			}
+		} else if !errors.Is(err, errDocGraphNotInstalled) {
+			fmt.Fprintf(stderr, "warning: %s: no doc-graph: %v\n", r.Dir, err)
 		}
 		m.Components = append(m.Components, comp)
 	}
