@@ -52,19 +52,8 @@ private overlay → render `MAP.md`/`graph.json` → audit → serve.
   empty result — that jq failure mode is the thing the query layer exists to remove).
   The self-documenting index (`GET /q`, bare `myco query`) renders `query.Descriptors()`
   so it can't drift from the queries.
-- **`MAP.md` is component-first, and has no capability index.** Each entry states what a
-  thing is, what it provides, who uses it, and what it is built with — together. A
-  capability-first index was tried and dropped: it was a near-bijection (all but a couple of
-  capabilities have exactly one provider), so it spent a line per capability restating a
-  component name while saying nothing about the component it named — `git-mirror — homelab`
-  forces a jump to homelab's entry to learn what homelab is. Its sort order bought nothing for
-  a file that is read *whole, into context*; lookup is `graph.json`'s job. **Only
-  multi-provider capabilities get a callout** (`## Shared capabilities`) — overlap is the one
-  fact this layout hides, and listing sole-provider capabilities there just rebuilds the index.
-- **`Used by` reverses only the use edges** (`useEdgeTypes` — `consumes`/`depends-on`/
-  `deploys-to`), so the line means blast radius. **Footgun:** do not reverse `markets`/`sells`/
-  `related` into it — "business *sells* reductable" would render as reductable being *used by*
-  business, which is false. Thematic edges belong to `Relationships`, which keeps their type.
+- **`MAP.md` is component-first, and has no capability index.** Each entry states what a thing is, what it provides, who uses it, and what it is built with, together. Why there is no index, and why only multi-provider capabilities get a callout: `schema/graph.md` (`Shared capabilities`) and the comment above the shared-capabilities block in `RenderMarkdown`.
+- **`Used by` reverses only the use edges** (`useEdgeTypes`), so the line means blast radius. **Footgun:** do not reverse the thematic edges into it; why is at `useEdgeTypes`.
 - **Size is not the constraint — signal is.** Shaving lines buys nothing measurable, so judge a
   field by whether it answers a question the summary can't. That is why the entry's `Built with`
   (the derived `facts.ecosystems`) is rendered and each capability's `summary` is not (it would
@@ -77,7 +66,7 @@ private overlay → render `MAP.md`/`graph.json` → audit → serve.
   actor — managed service, SaaS dep) rides in `Graph.Nodes` and renders in the same
   name-sorted list as components. **Footgun:** `Merge` feeds nodes into the capability index,
   but they are *not* in `Components` — so any renderer that walks only `Components` drops them
-  from the map silently, which is exactly what removing the capability index would have done.
+  from the map silently.
 - Components dedupe by **canonical git-remote URL**, never by path.
 - **A sidecar inherits its repo's visibility.** It's committed to its repo, so a
   *public/shared* repo's sidecar must be public-safe (world-readable → no private
@@ -147,12 +136,6 @@ pull-mirror) are deployment-specific and live with that private deployment's doc
 - **Semver, `v`-prefixed tags.** The tracked root **`VERSION`** file is the single source of
   truth, `go:embed`-ed via `version.go` (root `mycelium` package) so `myco version`
   self-reports — never restate the version elsewhere.
-- **Cut a release** from `dev` with `VERSION` bumped and committed: `just release`
-  runs `gate`, fast-forwards `main`, tags `v<VERSION>`, and publishes the GitHub release.
-  Plain Go CLI — no signing/updater.
-- **Never a release without notes.** `just release` builds the body from the commit
-  subjects since the previous tag; `just release <file>` overrides that with prose
-  when a release needs explaining (a breaking change, a migration). It refuses to publish
-  an empty body. **Footgun:** do not reach for `gh release create --generate-notes` — it
-  summarises merged *PRs*, and this repo integrates by direct merge to `dev` with no PRs,
-  so it silently yields a bare compare link. v0.4.0 shipped with empty notes that way.
+- **Read `docs/release-queue.md` first** and run every entry the release makes due.
+- **Cut a release** from `dev`: bring `README.md` up to date with what the project now is, bump and commit `VERSION`, then `just release` runs `gate`, fast-forwards `main`, tags `v<VERSION>`, and publishes the GitHub release. Plain Go CLI, no signing or updater.
+- **Never a release without notes.** `just release` builds the body from the commit subjects since the previous tag; `just release <file>` overrides that with prose when a release needs explaining (a breaking change, a migration). It refuses to publish an empty body. **Footgun:** do not reach for `gh release create --generate-notes`; why is at the `release` recipe.

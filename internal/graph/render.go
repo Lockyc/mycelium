@@ -161,8 +161,9 @@ func RenderMarkdown(g Graph) string {
 	// Overlap is the one fact a component-first layout hides: with capabilities
 	// listed per entry, "two components both do newsletter" is visible only by
 	// noticing the same name twice, pages apart. So call out the multi-provider
-	// capabilities — and only those. Listing sole-provider capabilities here would
-	// rebuild the index that was just dropped, since an entry already states them.
+	// capabilities, and only those. MAP.md has no capability index: almost every
+	// capability has one provider, so an index restates component names, and an
+	// entry already states its own capabilities.
 	//
 	// Omitted entirely when empty, unlike the orphan section below: an absent
 	// overlap list is not a defect signal, and nothing is missing from the map
